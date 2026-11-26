@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:firebase_ai/firebase_ai.dart';
@@ -86,5 +87,75 @@ String aiErrorMessage(Object error) {
     return 'The AI service had a problem: ${error.message}';
   } else {
     return error.toString().replaceFirst('Exception: ', '');
+  }
+}
+
+class SummaryResult {
+  SummaryResult({
+    required this.overview,
+    required this.keyPoints,
+    required this.examQuestions,
+  });
+
+  final String overview;
+  final List<String> keyPoints;
+  final List<Map<String, dynamic>> examQuestions;
+}
+
+const String summarizePrompt = '''
+You are an expert AI tutor. Analyze the following lecture transcript and generate a JSON response.
+Return ONLY a valid JSON object (no extra commentary, markdown, or code block backticks) with the exact keys:
+"overview": (a clear 2-3 sentence overview summary of the lecture),
+"keyPoints": (a JSON list of strings representing 3-6 core takeaways/key points from the lecture),
+"examQuestions": (a JSON list of 3 objects, each having "question" (string), "options" (list of 4 string options), "answer" (the correct option string matching one of the options), and "explanation" (a short explanation)).
+
+Lecture Transcript:
+''';
+
+// Sends the transcript text to Gemini to generate summary, key points, and exam questions.
+Future<SummaryResult> summarize(String transcript) async {
+  final prompt = TextPart('$summarizePrompt\n$transcript');
+  final response = await gemini().generateContent([
+    Content.multi([prompt]),
+  ]);
+
+  String text = response.text ?? '';
+  text = text.trim();
+
+  // Strip code block markers if present
+  if (text.startsWith('```json')) {
+    text = text.substring(7);
+  } else if (text.startsWith('```')) {
+    text = text.substring(3);
+  }
+  if (text.endsWith('```')) {
+    text = text.substring(0, text.length - 3);
+  }
+  text = text.trim();
+
+  try {
+    final Map<String, dynamic> data = jsonDecode(text);
+    final String overview = data['overview'] ?? 'No overview available.';
+
+    final List<String> keyPoints = (data['keyPoints'] as List? ?? [])
+        .map((e) => e.toString())
+        .toList();
+
+    final List<Map<String, dynamic>> examQuestions =
+        (data['examQuestions'] as List? ?? [])
+            .map((e) => Map<String, dynamic>.from(e as Map))
+            .toList();
+
+    return SummaryResult(
+      overview: overview,
+      keyPoints: keyPoints,
+      examQuestions: examQuestions,
+    );
+  } catch (e) {
+    return SummaryResult(
+      overview: text.isNotEmpty ? text : 'Summary generated.',
+      keyPoints: const ['Review the full transcript for details.'],
+      examQuestions: const [],
+    );
   }
 }

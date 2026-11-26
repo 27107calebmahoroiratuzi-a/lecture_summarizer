@@ -23,6 +23,7 @@ class ProcessingScreen extends StatefulWidget {
 
 class _ProcessingScreenState extends State<ProcessingScreen> {
   String state = 'working'; // 'working', 'error' or 'done'
+  String stepPhase = 'transcribing'; // 'transcribing', 'summarizing', 'questions', 'done'
   String error = '';
   int words = 0;
 
@@ -35,6 +36,7 @@ class _ProcessingScreenState extends State<ProcessingScreen> {
   void retry() {
     setState(() {
       state = 'working';
+      stepPhase = 'transcribing';
       error = '';
       words = 0;
     });
@@ -43,43 +45,78 @@ class _ProcessingScreenState extends State<ProcessingScreen> {
 
   Future<void> run() async {
     final lecture = widget.lecture;
+    String transcript = lecture.transcript;
 
-    final audioExists =
-        lecture.audioPath != '' && await File(lecture.audioPath).exists();
-    if (!audioExists) {
-      setState(() {
-        state = 'error';
-        error =
-            'The audio file is no longer on this phone, '
-            'so this lecture cannot be transcribed.';
-      });
-      return;
-    }
+    if (transcript.isEmpty) {
+      final audioExists =
+          lecture.audioPath != '' && await File(lecture.audioPath).exists();
+      if (!audioExists) {
+        setState(() {
+          state = 'error';
+          error =
+              'The audio file is no longer on this phone, '
+              'so this lecture cannot be transcribed.';
+        });
+        return;
+      }
 
-    setStatus(lecture, 'transcribing');
-    try {
-      final transcript = await transcribe(lecture.audioPath, (count) {
+      setStatus(lecture, 'transcribing');
+      try {
+        transcript = await transcribe(lecture.audioPath, (count) {
+          if (mounted) {
+            setState(() {
+              words = count;
+            });
+          }
+        });
+
+        saveTranscript(lecture, transcript, countWords(transcript));
+        if (lecture.audioPath != '' && await File(lecture.audioPath).exists()) {
+          await File(lecture.audioPath).delete();
+        }
+      } catch (e) {
+        setStatus(lecture, 'recorded');
         if (mounted) {
           setState(() {
-            words = count;
+            state = 'error';
+            error = aiErrorMessage(e);
           });
+        } else {
+          showAppMessage('${lecture.title}: ${aiErrorMessage(e)}');
         }
-      });
+        return;
+      }
+    } else {
+      words = countWords(transcript);
+    }
 
-      // Save the text, then delete the audio: it never leaves the phone.
-      saveTranscript(lecture, transcript, countWords(transcript));
-      await File(lecture.audioPath).delete();
+    // Step 2: Summarizing & Question generation
+    if (mounted) {
+      setState(() {
+        stepPhase = 'summarizing';
+      });
+    }
+
+    try {
+      final summaryResult = await summarize(transcript);
+
+      if (mounted) {
+        setState(() {
+          stepPhase = 'questions';
+        });
+      }
+
+      saveSummary(lecture, summaryResult);
 
       if (mounted) {
         setState(() {
           state = 'done';
+          stepPhase = 'done';
         });
       } else {
-        // The student left this screen, so tell them with a message.
-        showAppMessage('The transcript of ${lecture.title} is ready');
+        showAppMessage('The summary of ${lecture.title} is ready');
       }
     } catch (e) {
-      setStatus(lecture, 'recorded'); // so it can be tried again later
       if (mounted) {
         setState(() {
           state = 'error';
@@ -194,11 +231,25 @@ class _ProcessingScreenState extends State<ProcessingScreen> {
   Widget build(BuildContext context) {
     String transcribeState = 'now';
     String transcribeNote = '${withCommas(words)} words';
-    if (state == 'done') {
+    String summaryState = 'next';
+    String questionsState = 'next';
+
+    if (stepPhase == 'summarizing') {
       transcribeState = 'done';
+      summaryState = 'now';
+    } else if (stepPhase == 'questions') {
+      transcribeState = 'done';
+      summaryState = 'done';
+      questionsState = 'now';
+    } else if (stepPhase == 'done' || state == 'done') {
+      transcribeState = 'done';
+      summaryState = 'done';
+      questionsState = 'done';
     } else if (state == 'error') {
-      transcribeState = 'next';
-      transcribeNote = '';
+      if (stepPhase == 'transcribing') {
+        transcribeState = 'next';
+        transcribeNote = '';
+      }
     }
 
     return Scaffold(
@@ -227,8 +278,8 @@ class _ProcessingScreenState extends State<ProcessingScreen> {
                       padding: EdgeInsets.symmetric(vertical: 8),
                       child: LinearProgressIndicator(minHeight: 8),
                     ),
-                  step('Writing the summary', 'next', 'Part 4'),
-                  step('Exam questions', 'next', 'Part 4'),
+                  step('Writing the summary', summaryState, ''),
+                  step('Exam questions', questionsState, ''),
                 ],
               ),
             ),
@@ -243,7 +294,7 @@ class _ProcessingScreenState extends State<ProcessingScreen> {
           if (state == 'done')
             FilledButton(
               onPressed: openLecture,
-              child: const Text('Open transcript'),
+              child: const Text('Open summary & transcript'),
             ),
           if (state == 'error') errorCard(),
         ],

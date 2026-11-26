@@ -61,9 +61,11 @@ class LectureScreen extends StatelessWidget {
         }
         final lecture = Lecture.fromDoc(snapshot.data!);
 
+        final initialIdx = lecture.status == 'ready' ? 0 : 1;
+
         return DefaultTabController(
           length: 3,
-          initialIndex: 1, // Transcript, until Part 4 adds the summary
+          initialIndex: initialIdx,
           child: Scaffold(
             appBar: AppBar(
               title: Column(
@@ -89,7 +91,7 @@ class LectureScreen extends StatelessWidget {
                 Expanded(
                   child: TabBarView(
                     children: [
-                      const ComingSoon(title: 'The summary', part: 4),
+                      SummaryView(lecture: lecture),
                       TranscriptView(transcript: lecture.transcript),
                       const ComingSoon(title: 'Asking questions', part: 5),
                     ],
@@ -215,6 +217,296 @@ class _TranscriptViewState extends State<TranscriptView> {
           ),
         ),
       ],
+    );
+  }
+}
+
+// Screen 07: The summary view showing Overview, Key Points, and Exam Questions.
+class SummaryView extends StatelessWidget {
+  const SummaryView({super.key, required this.lecture});
+
+  final Lecture lecture;
+
+  @override
+  Widget build(BuildContext context) {
+    if (lecture.summary.isEmpty && lecture.keyPoints.isEmpty) {
+      return const Center(
+        child: Text(
+          'Summary is not ready yet.',
+          style: TextStyle(color: textGrey, fontSize: 16),
+        ),
+      );
+    }
+
+    return ListView(
+      padding: const EdgeInsets.all(20),
+      children: [
+        if (lecture.summary.isNotEmpty) ...[
+          const Text(
+            'Overview',
+            style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+          ),
+          const SizedBox(height: 8),
+          Card(
+            color: primarySoft,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(12),
+              side: const BorderSide(color: Color(0xFFC7D2FE)),
+            ),
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Text(
+                lecture.summary,
+                style: const TextStyle(
+                  fontSize: 15,
+                  height: 1.45,
+                  color: Colors.black87,
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(height: 20),
+        ],
+        if (lecture.keyPoints.isNotEmpty) ...[
+          const Text(
+            'Key Takeaways',
+            style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+          ),
+          const SizedBox(height: 8),
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  for (final point in lecture.keyPoints)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 10),
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Padding(
+                            padding: EdgeInsets.only(top: 4, right: 10),
+                            child: Icon(
+                              Icons.check_circle_outline,
+                              size: 18,
+                              color: primary,
+                            ),
+                          ),
+                          Expanded(
+                            child: Text(
+                              point,
+                              style: const TextStyle(
+                                fontSize: 14,
+                                height: 1.4,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 20),
+        ],
+        if (lecture.examQuestions.isNotEmpty) ...[
+          const Text(
+            'Likely Exam Questions',
+            style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+          ),
+          const SizedBox(height: 8),
+          for (int i = 0; i < lecture.examQuestions.length; i++)
+            ExamQuestionCard(
+              index: i + 1,
+              questionData: lecture.examQuestions[i],
+            ),
+        ],
+      ],
+    );
+  }
+}
+
+class ExamQuestionCard extends StatefulWidget {
+  const ExamQuestionCard({
+    super.key,
+    required this.index,
+    required this.questionData,
+  });
+
+  final int index;
+  final Map<String, dynamic> questionData;
+
+  @override
+  State<ExamQuestionCard> createState() => _ExamQuestionCardState();
+}
+
+class _ExamQuestionCardState extends State<ExamQuestionCard> {
+  String? selectedOption;
+  bool showAnswer = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final question = widget.questionData['question'] ?? '';
+    final options = (widget.questionData['options'] as List? ?? [])
+        .map((e) => e.toString())
+        .toList();
+    final correctAnswer = widget.questionData['answer'] ?? '';
+    final explanation = widget.questionData['explanation'] ?? '';
+
+    return Card(
+      margin: const EdgeInsets.only(bottom: 12),
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                  decoration: BoxDecoration(
+                    color: primarySoft,
+                    borderRadius: BorderRadius.circular(6),
+                  ),
+                  child: Text(
+                    'Q${widget.index}',
+                    style: const TextStyle(
+                      color: primary,
+                      fontWeight: FontWeight.bold,
+                      fontSize: 13,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    question,
+                    style: const TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            for (final option in options) ...[
+              InkWell(
+                onTap: () {
+                  setState(() {
+                    selectedOption = option;
+                    showAnswer = true;
+                  });
+                },
+                borderRadius: BorderRadius.circular(8),
+                child: Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                  margin: const EdgeInsets.only(bottom: 6),
+                  decoration: BoxDecoration(
+                    color: showAnswer
+                        ? (option == correctAnswer
+                            ? const Color(0xFFE3F5EC)
+                            : (option == selectedOption
+                                ? const Color(0xFFFDE7E8)
+                                : Colors.grey.shade100))
+                        : (selectedOption == option
+                            ? primarySoft
+                            : Colors.grey.shade50),
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(
+                      color: showAnswer
+                          ? (option == correctAnswer
+                              ? success
+                              : (option == selectedOption
+                                  ? recordingRed
+                                  : cardBorder))
+                          : (selectedOption == option ? primary : cardBorder),
+                    ),
+                  ),
+                  child: Row(
+                    children: [
+                      Icon(
+                        showAnswer
+                            ? (option == correctAnswer
+                                ? Icons.check_circle
+                                : (option == selectedOption
+                                    ? Icons.cancel
+                                    : Icons.radio_button_unchecked))
+                            : (selectedOption == option
+                                ? Icons.radio_button_checked
+                                : Icons.radio_button_unchecked),
+                        size: 18,
+                        color: showAnswer
+                            ? (option == correctAnswer
+                                ? success
+                                : (option == selectedOption
+                                    ? recordingRed
+                                    : textGrey))
+                            : (selectedOption == option ? primary : textGrey),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Text(
+                          option,
+                          style: TextStyle(
+                            fontSize: 14,
+                            color: showAnswer && option == correctAnswer
+                                ? success
+                                : Colors.black,
+                            fontWeight: showAnswer && option == correctAnswer
+                                ? FontWeight.bold
+                                : FontWeight.normal,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+            if (explanation.isNotEmpty && showAnswer) ...[
+              const SizedBox(height: 8),
+              Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: background,
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Icon(Icons.info_outline, size: 18, color: textGrey),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        explanation,
+                        style: const TextStyle(fontSize: 13, color: textGrey),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+            if (!showAnswer && options.isNotEmpty)
+              Align(
+                alignment: Alignment.centerRight,
+                child: TextButton(
+                  onPressed: () {
+                    setState(() {
+                      showAnswer = true;
+                    });
+                  },
+                  child: const Text('Show Answer'),
+                ),
+              ),
+          ],
+        ),
+      ),
     );
   }
 }

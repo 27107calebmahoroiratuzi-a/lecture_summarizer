@@ -3,6 +3,8 @@ import 'dart:io';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 
+import 'ai.dart';
+
 // Everything private is stored under the signed-in user:
 //   users/{uid}                  name, email, createdAt
 //   users/{uid}/courses/{id}     name, createdAt
@@ -67,6 +69,9 @@ class Lecture {
     required this.classOnly,
     this.transcript = '',
     this.words = 0,
+    this.summary = '',
+    this.keyPoints = const [],
+    this.examQuestions = const [],
   });
 
   final String id;
@@ -82,6 +87,9 @@ class Lecture {
   final bool classOnly;
   final String transcript;
   final int words;
+  final String summary;
+  final List<String> keyPoints;
+  final List<Map<String, dynamic>> examQuestions;
 
   static Lecture fromDoc(DocumentSnapshot<Map<String, dynamic>> doc) {
     final data = doc.data() ?? {};
@@ -94,6 +102,19 @@ class Lecture {
     Map<String, dynamic> consent = {};
     if (data['consent'] is Map) {
       consent = Map<String, dynamic>.from(data['consent']);
+    }
+
+    List<String> keyPoints = [];
+    if (data['keyPoints'] is List) {
+      keyPoints =
+          (data['keyPoints'] as List).map((e) => e.toString()).toList();
+    }
+
+    List<Map<String, dynamic>> examQuestions = [];
+    if (data['examQuestions'] is List) {
+      examQuestions = (data['examQuestions'] as List)
+          .map((e) => Map<String, dynamic>.from(e as Map))
+          .toList();
     }
 
     return Lecture(
@@ -109,6 +130,9 @@ class Lecture {
       classOnly: consent['classOnly'] ?? false,
       transcript: data['transcript'] ?? '',
       words: data['words'] ?? 0,
+      summary: data['summary'] ?? '',
+      keyPoints: keyPoints,
+      examQuestions: examQuestions,
     );
   }
 }
@@ -179,6 +203,17 @@ void saveTranscript(Lecture lecture, String transcript, int words) {
     'status': 'transcribed',
     'audioPath': '',
     'transcribedAt': FieldValue.serverTimestamp(),
+  });
+}
+
+// Saves the summary, key points, and exam questions, transitioning status to 'ready'.
+void saveSummary(Lecture lecture, SummaryResult result) {
+  myLectures().doc(lecture.id).update({
+    'summary': result.overview,
+    'keyPoints': result.keyPoints,
+    'examQuestions': result.examQuestions,
+    'status': 'ready',
+    'summarizedAt': FieldValue.serverTimestamp(),
   });
 }
 
