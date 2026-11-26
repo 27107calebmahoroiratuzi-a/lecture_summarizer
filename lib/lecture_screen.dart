@@ -1,9 +1,9 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 
+import 'ai.dart';
 import 'database.dart';
 import 'format.dart';
-import 'home_screen.dart';
 import 'theme.dart';
 import 'transcript.dart';
 
@@ -93,7 +93,7 @@ class LectureScreen extends StatelessWidget {
                     children: [
                       SummaryView(lecture: lecture),
                       TranscriptView(transcript: lecture.transcript),
-                      const ComingSoon(title: 'Asking questions', part: 5),
+                      AskView(lecture: lecture),
                     ],
                   ),
                 ),
@@ -507,6 +507,291 @@ class _ExamQuestionCardState extends State<ExamQuestionCard> {
           ],
         ),
       ),
+    );
+  }
+}
+
+// Screen 09: Ask AI view for asking questions about the lecture.
+class AskView extends StatefulWidget {
+  const AskView({super.key, required this.lecture});
+
+  final Lecture lecture;
+
+  @override
+  State<AskView> createState() => _AskViewState();
+}
+
+class _AskViewState extends State<AskView> {
+  final controller = TextEditingController();
+  final scrollController = ScrollController();
+  bool busy = false;
+
+  final List<String> suggestions = const [
+    'Summarize key terms simply',
+    'Give a real-world example',
+    'What could be an exam topic?',
+  ];
+
+  @override
+  void dispose() {
+    controller.dispose();
+    scrollController.dispose();
+    super.dispose();
+  }
+
+  void showMessage(String message) {
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  Future<void> submit(String questionText) async {
+    final text = questionText.trim();
+    if (text.isEmpty || busy) return;
+
+    controller.clear();
+    setState(() {
+      busy = true;
+    });
+
+    try {
+      final answer = await askQuestion(widget.lecture.transcript, text);
+      await sendQuestion(widget.lecture, text, answer);
+      _scrollToBottom();
+    } catch (e) {
+      if (mounted) {
+        showMessage(aiErrorMessage(e));
+      }
+    } finally {
+      if (mounted) {
+        setState(() {
+          busy = false;
+        });
+      }
+    }
+  }
+
+  void _scrollToBottom() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (scrollController.hasClients) {
+        scrollController.animateTo(
+          scrollController.position.maxScrollExtent,
+          duration: const Duration(milliseconds: 300),
+          curve: Curves.easeOut,
+        );
+      }
+    });
+  }
+
+  Widget messageBubble(ChatMessage msg) {
+    if (msg.isUser) {
+      return Padding(
+        padding: const EdgeInsets.only(bottom: 12, left: 40),
+        child: Align(
+          alignment: Alignment.centerRight,
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+            decoration: const BoxDecoration(
+              color: primary,
+              borderRadius: BorderRadius.only(
+                topLeft: Radius.circular(16),
+                topRight: Radius.circular(16),
+                bottomLeft: Radius.circular(16),
+                bottomRight: Radius.circular(4),
+              ),
+            ),
+            child: Text(
+              msg.text,
+              style: const TextStyle(
+                color: Colors.white,
+                fontSize: 14,
+                height: 1.4,
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12, right: 40),
+      child: Align(
+        alignment: Alignment.centerLeft,
+        child: Card(
+          elevation: 0,
+          color: Colors.white,
+          shape: const RoundedRectangleBorder(
+            borderRadius: BorderRadius.only(
+              topLeft: Radius.circular(16),
+              topRight: Radius.circular(16),
+              bottomRight: Radius.circular(16),
+              bottomLeft: Radius.circular(4),
+            ),
+            side: BorderSide(color: cardBorder),
+          ),
+          child: Padding(
+            padding: const EdgeInsets.all(14),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Icon(Icons.auto_awesome, color: primary, size: 18),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    msg.text,
+                    style: const TextStyle(
+                      color: Colors.black,
+                      fontSize: 14,
+                      height: 1.45,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget loadingBubble() {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12, right: 40),
+      child: Align(
+        alignment: Alignment.centerLeft,
+        child: Card(
+          elevation: 0,
+          color: Colors.white,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(16),
+            side: const BorderSide(color: cardBorder),
+          ),
+          child: const Padding(
+            padding: EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                SizedBox(
+                  width: 16,
+                  height: 16,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                ),
+                SizedBox(width: 10),
+                Text(
+                  'Thinking...',
+                  style: TextStyle(fontSize: 13, color: textGrey),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget suggestionsList() {
+    return Wrap(
+      spacing: 8,
+      runSpacing: 8,
+      children: [
+        for (final text in suggestions)
+          ActionChip(
+            backgroundColor: primarySoft,
+            side: BorderSide.none,
+            labelStyle: const TextStyle(color: primary, fontSize: 13),
+            label: Text(text),
+            onPressed: () => submit(text),
+          ),
+      ],
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      children: [
+        Expanded(
+          child: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+            stream: chatMessagesOf(widget.lecture)
+                .orderBy('createdAt')
+                .snapshots(),
+            builder: (context, snapshot) {
+              if (snapshot.hasError) {
+                return Center(
+                  child: Text('Error loading questions.\n${snapshot.error}'),
+                );
+              }
+
+              List<ChatMessage> messages = [];
+              if (snapshot.hasData) {
+                for (final doc in snapshot.data!.docs) {
+                  messages.add(ChatMessage.fromDoc(doc));
+                }
+              }
+
+              if (messages.isNotEmpty) {
+                _scrollToBottom();
+              }
+
+              return ListView(
+                controller: scrollController,
+                padding: const EdgeInsets.all(20),
+                children: [
+                  if (messages.isEmpty && !busy) ...[
+                    const Padding(
+                      padding: EdgeInsets.only(top: 20, bottom: 12),
+                      child: Text(
+                        'Ask anything about this lecture.',
+                        style: TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                    const Text(
+                      'Tap a suggestion or type your question below:',
+                      style: TextStyle(fontSize: 13, color: textGrey),
+                    ),
+                    const SizedBox(height: 16),
+                    suggestionsList(),
+                  ],
+                  for (final msg in messages) messageBubble(msg),
+                  if (busy) loadingBubble(),
+                ],
+              );
+            },
+          ),
+        ),
+        Container(
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+          color: background,
+          child: Row(
+            children: [
+              Expanded(
+                child: TextField(
+                  controller: controller,
+                  decoration: const InputDecoration(
+                    hintText: 'Ask a question...',
+                    contentPadding: EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 12,
+                    ),
+                  ),
+                  onSubmitted: submit,
+                ),
+              ),
+              const SizedBox(width: 8),
+              IconButton.filled(
+                style: IconButton.styleFrom(
+                  backgroundColor: primary,
+                  minimumSize: const Size(48, 48),
+                ),
+                icon: const Icon(Icons.send, color: Colors.white, size: 20),
+                onPressed: busy ? null : () => submit(controller.text),
+              ),
+            ],
+          ),
+        ),
+      ],
     );
   }
 }

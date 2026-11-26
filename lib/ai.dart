@@ -6,9 +6,8 @@ import 'package:firebase_ai/firebase_ai.dart';
 import 'transcript.dart';
 
 // All AI goes through Gemini, using Firebase AI Logic (Gemini Developer API).
-// gemini-3.5-flash: understands audio, free tier (no Blaze plan needed),
-// supported until at least May 2027.
-const String geminiModel = 'gemini-3.5-flash';
+// gemini-1.5-flash: understands audio, free tier (no Blaze plan needed).
+const String geminiModel = 'gemini-1.5-flash';
 
 GenerativeModel gemini() {
   return FirebaseAI.googleAI().generativeModel(model: geminiModel);
@@ -112,50 +111,94 @@ Return ONLY a valid JSON object (no extra commentary, markdown, or code block ba
 Lecture Transcript:
 ''';
 
+// Retries an operation with exponential backoff if Gemini hits free tier rate limits (429 / QuotaExceeded).
+Future<T> withRetry<T>(Future<T> Function() fn, {int maxAttempts = 3}) async {
+  int attempt = 0;
+  while (true) {
+    attempt++;
+    try {
+      return await fn();
+    } catch (e) {
+      if ((e is QuotaExceeded || e.toString().contains('RESOURCE_EXHAUSTED')) &&
+          attempt < maxAttempts) {
+        await Future.delayed(Duration(seconds: attempt * 2));
+      } else {
+        rethrow;
+      }
+    }
+  }
+}
+
 // Sends the transcript text to Gemini to generate summary, key points, and exam questions.
 Future<SummaryResult> summarize(String transcript) async {
-  final prompt = TextPart('$summarizePrompt\n$transcript');
-  final response = await gemini().generateContent([
-    Content.multi([prompt]),
-  ]);
+  return withRetry(() async {
+    final prompt = TextPart('$summarizePrompt\n$transcript');
+    final response = await gemini().generateContent([
+      Content.multi([prompt]),
+    ]);
 
-  String text = response.text ?? '';
-  text = text.trim();
+    String text = response.text ?? '';
+    text = text.trim();
 
-  // Strip code block markers if present
-  if (text.startsWith('```json')) {
-    text = text.substring(7);
-  } else if (text.startsWith('```')) {
-    text = text.substring(3);
-  }
-  if (text.endsWith('```')) {
-    text = text.substring(0, text.length - 3);
-  }
-  text = text.trim();
+    // Strip code block markers if present
+    if (text.startsWith('```json')) {
+      text = text.substring(7);
+    } else if (text.startsWith('```')) {
+      text = text.substring(3);
+    }
+    if (text.endsWith('```')) {
+      text = text.substring(0, text.length - 3);
+    }
+    text = text.trim();
 
-  try {
-    final Map<String, dynamic> data = jsonDecode(text);
-    final String overview = data['overview'] ?? 'No overview available.';
+    try {
+      final Map<String, dynamic> data = jsonDecode(text);
+      final String overview = data['overview'] ?? 'No overview available.';
 
-    final List<String> keyPoints = (data['keyPoints'] as List? ?? [])
-        .map((e) => e.toString())
-        .toList();
+      final List<String> keyPoints = (data['keyPoints'] as List? ?? [])
+          .map((e) => e.toString())
+          .toList();
 
-    final List<Map<String, dynamic>> examQuestions =
-        (data['examQuestions'] as List? ?? [])
-            .map((e) => Map<String, dynamic>.from(e as Map))
-            .toList();
+      final List<Map<String, dynamic>> examQuestions =
+          (data['examQuestions'] as List? ?? [])
+              .map((e) => Map<String, dynamic>.from(e as Map))
+              .toList();
 
-    return SummaryResult(
-      overview: overview,
-      keyPoints: keyPoints,
-      examQuestions: examQuestions,
-    );
-  } catch (e) {
-    return SummaryResult(
-      overview: text.isNotEmpty ? text : 'Summary generated.',
-      keyPoints: const ['Review the full transcript for details.'],
-      examQuestions: const [],
-    );
-  }
+      return SummaryResult(
+        overview: overview,
+        keyPoints: keyPoints,
+        examQuestions: examQuestions,
+      );
+    } catch (e) {
+      return SummaryResult(
+        overview: text.isNotEmpty ? text : 'Summary generated.',
+        keyPoints: const ['Review the full transcript for details.'],
+        examQuestions: const [],
+      );
+    }
+  });
+}
+
+const String askPrompt = '''
+You are an expert AI tutor helping a student understand their lecture.
+Answer the student's question clearly, accurately, and concisely based on the lecture transcript below.
+If the information is not in the transcript, provide a helpful answer using general knowledge while noting that it was not explicitly mentioned in the lecture.
+
+Lecture Transcript:
+''';
+
+// Answers a student's question about the lecture using Gemini.
+Future<String> askQuestion(String transcript, String question) async {
+  return withRetry(() async {
+    final promptText = '$askPrompt\n$transcript\n\nStudent Question: $question';
+    final response = await gemini().generateContent([
+      Content.text(promptText),
+    ]);
+
+    final text = response.text?.trim() ?? '';
+    if (text.isEmpty) {
+      throw Exception('Could not generate an answer. Please try asking again.');
+    }
+    return text;
+  });
 }

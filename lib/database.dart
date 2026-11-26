@@ -244,3 +244,50 @@ String initialsOf(String name) {
   }
   return initials.toUpperCase();
 }
+
+class ChatMessage {
+  ChatMessage({
+    required this.id,
+    required this.text,
+    required this.isUser,
+    required this.createdAt,
+  });
+
+  final String id;
+  final String text;
+  final bool isUser;
+  final DateTime createdAt;
+
+  static ChatMessage fromDoc(DocumentSnapshot<Map<String, dynamic>> doc) {
+    final data = doc.data() ?? {};
+    DateTime date = DateTime.now();
+    if (data['createdAt'] is Timestamp) {
+      date = (data['createdAt'] as Timestamp).toDate();
+    }
+    return ChatMessage(
+      id: doc.id,
+      text: data['text'] ?? '',
+      isUser: data['isUser'] ?? false,
+      createdAt: date,
+    );
+  }
+}
+
+CollectionReference<Map<String, dynamic>> chatMessagesOf(Lecture lecture) {
+  return myLectures().doc(lecture.id).collection('questions');
+}
+
+Future<void> sendQuestion(Lecture lecture, String text, String answer) async {
+  final col = chatMessagesOf(lecture);
+  final now = DateTime.now();
+  await col.add({
+    'text': text,
+    'isUser': true,
+    'createdAt': Timestamp.fromDate(now),
+  });
+  await col.add({
+    'text': answer,
+    'isUser': false,
+    'createdAt': Timestamp.fromDate(now.add(const Duration(milliseconds: 1))),
+  });
+}

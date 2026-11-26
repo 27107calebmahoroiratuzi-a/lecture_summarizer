@@ -98,6 +98,8 @@ class _ProcessingScreenState extends State<ProcessingScreen> {
     }
 
     try {
+      // 1-second pause to prevent Free Tier RPM burst rate limit spikes
+      await Future.delayed(const Duration(seconds: 1));
       final summaryResult = await summarize(transcript);
 
       if (mounted) {
