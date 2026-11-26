@@ -54,6 +54,24 @@ class ProfileScreen extends StatelessWidget {
               icon: const Icon(Icons.logout),
               label: const Text('Log out'),
             ),
+            const SizedBox(height: 32),
+            Center(
+              child: Column(
+                children: [
+                  Image.asset(
+                    'lib/assets/logo.png',
+                    width: 60,
+                    height: 60,
+                    fit: BoxFit.contain,
+                  ),
+                  const SizedBox(height: 8),
+                  const Text(
+                    'Lecture Summariser v1.0.0',
+                    style: TextStyle(color: textGrey, fontSize: 13),
+                  ),
+                ],
+              ),
+            ),
           ],
         );
       },
