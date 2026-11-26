@@ -6,8 +6,8 @@ import 'package:firebase_ai/firebase_ai.dart';
 import 'transcript.dart';
 
 // All AI goes through Gemini, using Firebase AI Logic (Gemini Developer API).
-// gemini-1.5-flash: understands audio, free tier (no Blaze plan needed).
-const String geminiModel = 'gemini-1.5-flash';
+// gemini-3.8-flash: understands audio, free tier (no Blaze plan needed).
+const String geminiModel = 'gemini-3.8-flash';
 
 GenerativeModel gemini() {
   return FirebaseAI.googleAI().generativeModel(model: geminiModel);
