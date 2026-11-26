@@ -1,10 +1,19 @@
 rules_version = '2';
+
 service cloud.firestore {
   match /databases/{database}/documents {
-    // A user can read and write only their own document and everything under it
-    // (courses now; lectures and questions in later parts).
+    // A user can read and write only their own document and everything under it:
+    // users/{uid}/courses, users/{uid}/lectures, users/{uid}/joinedGroups, etc.
     match /users/{userId}/{document=**} {
       allow read, write: if request.auth != null && request.auth.uid == userId;
+    }
+
+    // Authenticated users can read and write study groups, members, and shared summaries
+    match /groups/{groupId} {
+      allow read, write: if request.auth != null;
+    }
+    match /groups/{groupId}/{document=**} {
+      allow read, write: if request.auth != null;
     }
   }
 }

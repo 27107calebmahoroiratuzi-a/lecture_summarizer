@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'courses_screen.dart';
+import 'groups_screen.dart';
 import 'profile_screen.dart';
 
 // The four tabs of the bottom navigation bar.
@@ -18,7 +19,7 @@ class _HomeScreenState extends State<HomeScreen> {
     if (tab == 0) {
       return const CoursesScreen();
     } else if (tab == 1) {
-      return const ComingSoon(title: 'Groups', part: 6);
+      return const GroupsScreen();
     } else if (tab == 2) {
       return const ComingSoon(title: 'Flashcards', part: 7);
     } else {

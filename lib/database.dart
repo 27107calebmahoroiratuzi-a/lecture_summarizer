@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:math';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
@@ -289,5 +290,272 @@ Future<void> sendQuestion(Lecture lecture, String text, String answer) async {
     'text': answer,
     'isUser': false,
     'createdAt': Timestamp.fromDate(now.add(const Duration(milliseconds: 1))),
+  });
+}
+
+// --- PART 6: STUDY GROUPS ---
+
+String generateInviteCode() {
+  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  final rnd = Random();
+  return String.fromCharCodes(
+    Iterable.generate(6, (_) => chars.codeUnitAt(rnd.nextInt(chars.length))),
+  );
+}
+
+class Group {
+  Group({
+    required this.id,
+    required this.name,
+    required this.description,
+    required this.inviteCode,
+    required this.createdBy,
+    required this.memberCount,
+    required this.createdAt,
+  });
+
+  final String id;
+  final String name;
+  final String description;
+  final String inviteCode;
+  final String createdBy;
+  final int memberCount;
+  final DateTime createdAt;
+
+  static Group fromDoc(DocumentSnapshot<Map<String, dynamic>> doc) {
+    final data = doc.data() ?? {};
+    DateTime date = DateTime.now();
+    if (data['createdAt'] is Timestamp) {
+      date = (data['createdAt'] as Timestamp).toDate();
+    }
+    return Group(
+      id: doc.id,
+      name: data['name'] ?? '',
+      description: data['description'] ?? '',
+      inviteCode: data['inviteCode'] ?? '',
+      createdBy: data['createdBy'] ?? '',
+      memberCount: data['memberCount'] ?? 1,
+      createdAt: date,
+    );
+  }
+}
+
+class GroupMember {
+  GroupMember({
+    required this.id,
+    required this.name,
+    required this.email,
+    required this.role,
+    required this.joinedAt,
+  });
+
+  final String id;
+  final String name;
+  final String email;
+  final String role;
+  final DateTime joinedAt;
+
+  static GroupMember fromDoc(DocumentSnapshot<Map<String, dynamic>> doc) {
+    final data = doc.data() ?? {};
+    DateTime date = DateTime.now();
+    if (data['joinedAt'] is Timestamp) {
+      date = (data['joinedAt'] as Timestamp).toDate();
+    }
+    return GroupMember(
+      id: doc.id,
+      name: data['name'] ?? '',
+      email: data['email'] ?? '',
+      role: data['role'] ?? 'member',
+      joinedAt: date,
+    );
+  }
+}
+
+class SharedSummary {
+  SharedSummary({
+    required this.id,
+    required this.lectureId,
+    required this.title,
+    required this.courseName,
+    required this.summary,
+    required this.sharedBy,
+    required this.sharedAt,
+  });
+
+  final String id;
+  final String lectureId;
+  final String title;
+  final String courseName;
+  final String summary;
+  final String sharedBy;
+  final DateTime sharedAt;
+
+  static SharedSummary fromDoc(DocumentSnapshot<Map<String, dynamic>> doc) {
+    final data = doc.data() ?? {};
+    DateTime date = DateTime.now();
+    if (data['sharedAt'] is Timestamp) {
+      date = (data['sharedAt'] as Timestamp).toDate();
+    }
+    return SharedSummary(
+      id: doc.id,
+      lectureId: data['lectureId'] ?? '',
+      title: data['title'] ?? '',
+      courseName: data['courseName'] ?? '',
+      summary: data['summary'] ?? '',
+      sharedBy: data['sharedBy'] ?? '',
+      sharedAt: date,
+    );
+  }
+}
+
+CollectionReference<Map<String, dynamic>> allGroups() {
+  return FirebaseFirestore.instance.collection('groups');
+}
+
+CollectionReference<Map<String, dynamic>> myJoinedGroups() {
+  return myUserDoc().collection('joinedGroups');
+}
+
+CollectionReference<Map<String, dynamic>> groupMembers(String groupId) {
+  return allGroups().doc(groupId).collection('members');
+}
+
+CollectionReference<Map<String, dynamic>> groupShares(String groupId) {
+  return allGroups().doc(groupId).collection('shares');
+}
+
+Stream<List<Group>> myGroupsStream() {
+  return myJoinedGroups().snapshots().asyncMap((snapshot) async {
+    List<Group> list = [];
+    for (final doc in snapshot.docs) {
+      final groupId = doc.id;
+      try {
+        final groupDoc = await allGroups()
+            .doc(groupId)
+            .get(const GetOptions(source: Source.serverAndCache));
+        if (groupDoc.exists) {
+          list.add(Group.fromDoc(groupDoc));
+        }
+      } catch (_) {
+        // If offline and not cached yet, skip or use cached data
+      }
+    }
+    return list;
+  }).handleError((error) {
+    return <Group>[];
+  });
+}
+
+Future<void> createGroup(String name, String description) async {
+  DocumentSnapshot<Map<String, dynamic>>? userDoc;
+  try {
+    userDoc =
+        await myUserDoc().get(const GetOptions(source: Source.serverAndCache));
+  } catch (_) {}
+
+  final userName = userDoc?.data()?['name'] ?? 'Student';
+  final userEmail =
+      userDoc?.data()?['email'] ?? FirebaseAuth.instance.currentUser?.email ?? '';
+
+  final code = generateInviteCode();
+  final doc = allGroups().doc();
+
+  doc.set({
+    'name': name,
+    'description': description,
+    'inviteCode': code,
+    'createdBy': myId(),
+    'memberCount': 1,
+    'createdAt': FieldValue.serverTimestamp(),
+  });
+
+  groupMembers(doc.id).doc(myId()).set({
+    'name': userName,
+    'email': userEmail,
+    'role': 'admin',
+    'joinedAt': FieldValue.serverTimestamp(),
+  });
+
+  myJoinedGroups().doc(doc.id).set({
+    'joinedAt': FieldValue.serverTimestamp(),
+  });
+}
+
+Future<void> joinGroupWithCode(String code) async {
+  final query = await allGroups()
+      .where('inviteCode', isEqualTo: code.trim().toUpperCase())
+      .limit(1)
+      .get(const GetOptions(source: Source.serverAndCache));
+
+  if (query.docs.isEmpty) {
+    throw Exception('No group found with code "${code.toUpperCase()}". Check your connection if offline.');
+  }
+
+  final groupDoc = query.docs.first;
+  final groupId = groupDoc.id;
+
+  DocumentSnapshot<Map<String, dynamic>>? userDoc;
+  try {
+    userDoc =
+        await myUserDoc().get(const GetOptions(source: Source.serverAndCache));
+  } catch (_) {}
+
+  final userName = userDoc?.data()?['name'] ?? 'Student';
+  final userEmail =
+      userDoc?.data()?['email'] ?? FirebaseAuth.instance.currentUser?.email ?? '';
+
+  DocumentSnapshot<Map<String, dynamic>>? memberDoc;
+  try {
+    memberDoc = await groupMembers(groupId)
+        .doc(myId())
+        .get(const GetOptions(source: Source.serverAndCache));
+  } catch (_) {}
+
+  if (memberDoc == null || !memberDoc.exists) {
+    groupMembers(groupId).doc(myId()).set({
+      'name': userName,
+      'email': userEmail,
+      'role': 'member',
+      'joinedAt': FieldValue.serverTimestamp(),
+    });
+
+    groupDoc.reference.update({
+      'memberCount': FieldValue.increment(1),
+    });
+  }
+
+  myJoinedGroups().doc(groupId).set({
+    'joinedAt': FieldValue.serverTimestamp(),
+  });
+}
+
+Future<void> shareLectureToGroup(
+  Group group,
+  Lecture lecture,
+  String courseName,
+) async {
+  DocumentSnapshot<Map<String, dynamic>>? userDoc;
+  try {
+    userDoc =
+        await myUserDoc().get(const GetOptions(source: Source.serverAndCache));
+  } catch (_) {}
+
+  final userName = userDoc?.data()?['name'] ?? 'Student';
+
+  groupShares(group.id).add({
+    'lectureId': lecture.id,
+    'title': lecture.title,
+    'courseName': courseName,
+    'summary': lecture.summary,
+    'sharedBy': userName,
+    'sharedAt': FieldValue.serverTimestamp(),
+  });
+}
+
+Future<void> leaveGroup(Group group) async {
+  groupMembers(group.id).doc(myId()).delete();
+  myJoinedGroups().doc(group.id).delete();
+  allGroups().doc(group.id).update({
+    'memberCount': FieldValue.increment(-1),
   });
 }
