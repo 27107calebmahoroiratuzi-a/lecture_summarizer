@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'courses_screen.dart';
+import 'flashcards_screen.dart';
 import 'groups_screen.dart';
 import 'profile_screen.dart';
 
@@ -21,7 +22,7 @@ class _HomeScreenState extends State<HomeScreen> {
     } else if (tab == 1) {
       return const GroupsScreen();
     } else if (tab == 2) {
-      return const ComingSoon(title: 'Flashcards', part: 7);
+      return const FlashcardsScreen();
     } else {
       return const ProfileScreen();
     }

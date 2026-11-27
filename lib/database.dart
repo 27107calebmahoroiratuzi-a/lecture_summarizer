@@ -559,3 +559,99 @@ Future<void> leaveGroup(Group group) async {
     'memberCount': FieldValue.increment(-1),
   });
 }
+
+// --- PART 7: FLASHCARDS ---
+
+class FlashcardDeck {
+  FlashcardDeck({
+    required this.id,
+    required this.lectureId,
+    required this.title,
+    required this.courseId,
+    required this.courseName,
+    required this.cards,
+    required this.createdAt,
+  });
+
+  final String id;
+  final String lectureId;
+  final String title;
+  final String courseId;
+  final String courseName;
+  final List<FlashcardItem> cards;
+  final DateTime createdAt;
+
+  int get masteredCount => cards.where((c) => c.isMastered).length;
+  int get totalCount => cards.length;
+  double get progress => totalCount == 0 ? 0 : masteredCount / totalCount;
+
+  static FlashcardDeck fromDoc(DocumentSnapshot<Map<String, dynamic>> doc) {
+    final data = doc.data() ?? {};
+    DateTime date = DateTime.now();
+    if (data['createdAt'] is Timestamp) {
+      date = (data['createdAt'] as Timestamp).toDate();
+    }
+
+    final rawCards = (data['cards'] as List? ?? []);
+    final cards = rawCards
+        .map((c) => FlashcardItem.fromJson(Map<String, dynamic>.from(c as Map)))
+        .toList();
+
+    return FlashcardDeck(
+      id: doc.id,
+      lectureId: data['lectureId'] ?? '',
+      title: data['title'] ?? '',
+      courseId: data['courseId'] ?? '',
+      courseName: data['courseName'] ?? '',
+      cards: cards,
+      createdAt: date,
+    );
+  }
+}
+
+CollectionReference<Map<String, dynamic>> myFlashcards() {
+  return myUserDoc().collection('flashcards');
+}
+
+Stream<List<FlashcardDeck>> myFlashcardDecksStream() {
+  return myFlashcards()
+      .snapshots()
+      .map((snapshot) {
+        final list = snapshot.docs
+            .map((doc) => FlashcardDeck.fromDoc(doc))
+            .toList();
+        list.sort((a, b) => b.createdAt.compareTo(a.createdAt));
+        return list;
+      })
+      .handleError((_) => <FlashcardDeck>[]);
+}
+
+Future<void> generateAndSaveFlashcards(
+  Lecture lecture,
+  String courseName,
+) async {
+  final cards = await generateFlashcards(lecture.transcript, lecture.summary);
+  final doc = myFlashcards().doc(lecture.id);
+
+  await doc.set({
+    'lectureId': lecture.id,
+    'title': lecture.title,
+    'courseId': lecture.courseId,
+    'courseName': courseName,
+    'cards': cards.map((c) => c.toJson()).toList(),
+    'createdAt': FieldValue.serverTimestamp(),
+  });
+}
+
+Future<void> updateDeckMastery(
+  FlashcardDeck deck,
+  List<FlashcardItem> cards,
+) async {
+  await myFlashcards().doc(deck.id).update({
+    'cards': cards.map((c) => c.toJson()).toList(),
+  });
+}
+
+Future<void> deleteDeck(FlashcardDeck deck) async {
+  await myFlashcards().doc(deck.id).delete();
+}

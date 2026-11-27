@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'ai.dart';
 import 'database.dart';
 import 'format.dart';
+import 'study_deck_screen.dart';
 import 'theme.dart';
 import 'transcript.dart';
 
@@ -84,6 +85,62 @@ class LectureScreen extends StatelessWidget {
                   ),
                 ],
               ),
+              actions: [
+                if (lecture.status == 'ready')
+                  IconButton(
+                    icon: const Icon(Icons.style_outlined),
+                    tooltip: 'Study Flashcards',
+                    onPressed: () async {
+                      try {
+                        final deckDoc =
+                            await myFlashcards().doc(lecture.id).get();
+                        if (deckDoc.exists) {
+                          final deck = FlashcardDeck.fromDoc(deckDoc);
+                          if (context.mounted) {
+                            Navigator.push(
+                              context,
+                              MaterialPageRoute(
+                                builder: (context) =>
+                                    StudyDeckScreen(deck: deck),
+                              ),
+                            );
+                          }
+                        } else {
+                          final courseDoc =
+                              await myCourses().doc(lecture.courseId).get();
+                          final courseName =
+                              courseDoc.data()?['name'] ?? 'Course';
+                          if (context.mounted) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              const SnackBar(
+                                  content: Text(
+                                      'Generating flashcards with Gemini...')),
+                            );
+                          }
+                          await generateAndSaveFlashcards(lecture, courseName);
+                          final newDeckDoc =
+                              await myFlashcards().doc(lecture.id).get();
+                          if (newDeckDoc.exists && context.mounted) {
+                            final deck = FlashcardDeck.fromDoc(newDeckDoc);
+                            Navigator.push(
+                              context,
+                              MaterialPageRoute(
+                                builder: (context) =>
+                                    StudyDeckScreen(deck: deck),
+                              ),
+                            );
+                          }
+                        }
+                      } catch (e) {
+                        if (context.mounted) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(content: Text('Error: $e')),
+                          );
+                        }
+                      }
+                    },
+                  ),
+              ],
             ),
             body: Column(
               children: [

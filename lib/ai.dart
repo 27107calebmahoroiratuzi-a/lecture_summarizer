@@ -202,3 +202,84 @@ Future<String> askQuestion(String transcript, String question) async {
     return text;
   });
 }
+
+// --- PART 7: FLASHCARDS ---
+
+class FlashcardItem {
+  FlashcardItem({
+    required this.front,
+    required this.back,
+    this.isMastered = false,
+  });
+
+  final String front;
+  final String back;
+  bool isMastered;
+
+  Map<String, dynamic> toJson() => {
+        'front': front,
+        'back': back,
+        'isMastered': isMastered,
+      };
+
+  factory FlashcardItem.fromJson(Map<String, dynamic> json) => FlashcardItem(
+        front: json['front'] ?? '',
+        back: json['back'] ?? '',
+        isMastered: json['isMastered'] ?? false,
+      );
+}
+
+const String flashcardsPrompt = '''
+You are an expert educator. Create 6 to 10 high-quality flashcards to help a student study and memorize key concepts from the lecture transcript below.
+Respond ONLY with a valid JSON array of objects, with no markdown code blocks, formatting, or comments.
+Each object in the array must have exactly two keys:
+- "front": A clear question, key term, or prompt (short and focused).
+- "back": A concise, clear answer, definition, or explanation.
+
+Format example:
+[
+  {"front": "What is POLA?", "back": "Principle of Least Astonishment - design software so user expectations are met."},
+  {"front": "Define Encapsulation", "back": "Bundling data and methods that operate on that data within one unit."}
+]
+
+Lecture Transcript:
+''';
+
+// Generates a deck of flashcards from the lecture transcript and summary using Gemini.
+Future<List<FlashcardItem>> generateFlashcards(
+    String transcript, String summary) async {
+  return withRetry(() async {
+    final promptText =
+        '$flashcardsPrompt\n$transcript\n\nSummary overview: $summary';
+    final response = await gemini().generateContent([
+      Content.text(promptText),
+    ]);
+
+    String text = response.text?.trim() ?? '';
+
+    if (text.startsWith('```json')) {
+      text = text.substring(7);
+    } else if (text.startsWith('```')) {
+      text = text.substring(3);
+    }
+    if (text.endsWith('```')) {
+      text = text.substring(0, text.length - 3);
+    }
+    text = text.trim();
+
+    try {
+      final List<dynamic> list = jsonDecode(text);
+      return list
+          .map((e) => FlashcardItem.fromJson(Map<String, dynamic>.from(e as Map)))
+          .where((item) => item.front.isNotEmpty && item.back.isNotEmpty)
+          .toList();
+    } catch (e) {
+      return [
+        FlashcardItem(
+          front: 'Main Lecture Theme',
+          back: summary.isNotEmpty ? summary : 'Review the full transcript for details.',
+        ),
+      ];
+    }
+  });
+}
