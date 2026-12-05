@@ -71,6 +71,11 @@ Simply record class audio or import saved audio files — the app automatically 
 
 ---
 
+<div align="center">
+  <h3>🎥 Full App Video Walkthrough (2:30 min)</h3>
+  <video src="https://github.com/user-attachments/assets/41ac0d35-3f03-4ae5-bcdb-77bfd1242bb8" width="100%" controls></video>
+</div>
+
 ## 📖 How to Use
 
 1. **Sign Up / Log In:** Create your account securely with Email & Password.
