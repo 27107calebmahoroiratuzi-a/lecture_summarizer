@@ -164,7 +164,7 @@ class _CoursesScreenState extends State<CoursesScreen> {
         stream: myLectures().snapshots(),
         builder: (context, lectureSnapshot) {
           return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
-            stream: myCourses().orderBy('createdAt').snapshots(),
+            stream: myCourses().snapshots(),
             builder: (context, courseSnapshot) {
               if (courseSnapshot.hasError || lectureSnapshot.hasError) {
                 return Center(
