@@ -12,7 +12,7 @@
   ---
 
   <p align="center">
-    <a href="https://drive.google.com/file/d/1qSppAbSCIBXpucuDyBiM6G_2yJtuT6Rc/view?usp=sharing">
+    <a href="[https://drive.google.com/file/d/1qSppAbSCIBXpucuDyBiM6G_2yJtuT6Rc/view?usp=sharing](https://github.com/27107calebmahoroiratuzi-a/lecture_summarizer/raw/refs/heads/master/lecture_summarizer_v1.0.1.apk)">
       <img src="https://img.shields.io/badge/DIRECT_DOWNLOAD-APK_v1.0.0-2E7D32?style=for-the-badge&logo=google-drive&logoColor=white" alt="Download Direct APK" width="280"/>
     </a>
   </p>
