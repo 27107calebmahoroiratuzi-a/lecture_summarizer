@@ -24,16 +24,20 @@ Future<void> main() async {
   // so nobody else can use our free Gemini quota.
   // Debug builds (flutter run) use a debug token that is registered once in the
   // Firebase console. Release builds use Google Play Integrity.
-  AndroidAppCheckProvider androidCheck = const AndroidPlayIntegrityProvider();
-  AppleAppCheckProvider appleCheck = const AppleDeviceCheckProvider();
-  if (kDebugMode) {
-    androidCheck = const AndroidDebugProvider();
-    appleCheck = const AppleDebugProvider();
+  try {
+    AndroidAppCheckProvider androidCheck = const AndroidPlayIntegrityProvider();
+    AppleAppCheckProvider appleCheck = const AppleDeviceCheckProvider();
+    if (kDebugMode) {
+      androidCheck = const AndroidDebugProvider();
+      appleCheck = const AppleDebugProvider();
+    }
+    await FirebaseAppCheck.instance.activate(
+      providerAndroid: androidCheck,
+      providerApple: appleCheck,
+    );
+  } catch (e) {
+    debugPrint('App Check init: $e');
   }
-  await FirebaseAppCheck.instance.activate(
-    providerAndroid: androidCheck,
-    providerApple: appleCheck,
-  );
 
   runApp(const LectureApp());
 }
