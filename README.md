@@ -134,7 +134,7 @@ Simply record class audio or import saved audio files — the app automatically 
 <div align="center">
 
   ### 📲 Download Latest Version
-  [![Download APK](https://img.shields.io/badge/Download_Lecture_Summariser-v1.0.0-1A5235?style=for-the-badge&logo=android&logoColor=white)](https://drive.google.com/file/d/1qSppAbSCIBXpucuDyBiM6G_2yJtuT6Rc/view?usp=sharing)
+  [![Download APK](https://img.shields.io/badge/Download_Lecture_Summariser-v1.0.0-1A5235?style=for-the-badge&logo=android&logoColor=white)](https://drive.google.com/file/d/1lXPwnc-SDPvR5q9SbRW1lZNeSpIUHsHY/view?usp=sharing)
 
   *Made with ❤️ for students everywhere.*
   
