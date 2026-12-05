@@ -4,7 +4,7 @@
 
   <br/><br/>
 
-  [![Download APK](https://img.shields.io/badge/Download_APK-v1.0.0-1A5235?style=for-the-badge&logo=android&logoColor=white)](https://drive.google.com/file/d/1qSppAbSCIBXpucuDyBiM6G_2yJtuT6Rc/view?usp=sharing)
+  [![Download APK](https://img.shields.io/badge/Download_APK-v1.0.0-1A5235?style=for-the-badge&logo=android&logoColor=white)](https://github.com/27107calebmahoroiratuzi-a/lecture_summarizer/raw/refs/heads/master/lecture_summarizer_v1.0.3.apk)
   [![Flutter](https://img.shields.io/badge/Flutter-%2302569B.svg?style=for-the-badge&logo=Flutter&logoColor=white)](https://flutter.dev)
   [![Firebase](https://img.shields.io/badge/Firebase-039BE5?style=for-the-badge&logo=Firebase&logoColor=white)](https://firebase.google.com)
   [![Gemini AI](https://img.shields.io/badge/Gemini_AI-8E75B2?style=for-the-badge&logo=google&logoColor=white)](https://ai.google.dev)
@@ -12,12 +12,12 @@
   ---
 
   <p align="center">
-    <a href="https://github.com/27107calebmahoroiratuzi-a/lecture_summarizer/raw/refs/heads/master/lecture_summarizer_v1.0.1.apk">
+    <a href="https://github.com/27107calebmahoroiratuzi-a/lecture_summarizer/raw/refs/heads/master/lecture_summarizer_v1.0.3.apk">
       <img src="https://img.shields.io/badge/DIRECT_DOWNLOAD-APK_v1.0.0-2E7D32?style=for-the-badge&logo=google-drive&logoColor=white" alt="Download Direct APK" width="280"/>
     </a>
   </p>
 
-  **[📥 Click Here to Download Lecture Summariser APK](https://drive.google.com/file/d/1qSppAbSCIBXpucuDyBiM6G_2yJtuT6Rc/view?usp=sharing)**
+  **[📥 Click Here to Download Lecture Summariser APK](https://drive.google.com/file/d/1lXPwnc-SDPvR5q9SbRW1lZNeSpIUHsHY/view?usp=sharing)**
 
 </div>
 
