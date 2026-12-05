@@ -63,13 +63,11 @@ Simply record class audio or import saved audio files — the app automatically 
 
 | **Courses Dashboard** | **Lecture Summary** | **Ask AI Tutor** |
 |:---:|:---:|:---:|
-| *(Course management & search)* | *(Executive summary & exam Qs)* | *(Contextual Q&A chat)* |
-| `![Courses Screen](screenshots/courses.png)` | `![Summary View](screenshots/summary.png)` | `![Ask AI View](screenshots/ask_ai.png)` |
+| <img src="screenshots/courses.png" width="230" alt="Courses Screen"/> | <img src="screenshots/summary.png" width="230" alt="Summary View"/> | <img src="screenshots/ask_ai.png" width="230" alt="Ask AI View"/> |
 
 | **Study Groups Feed** | **Interactive Flashcards** | **Audio Recording** |
 |:---:|:---:|:---:|
-| *(Shared summaries & members)* | *(3D flip cards & progress)* | *(Live waveform & wakelock)* |
-| `![Groups Screen](screenshots/groups.png)` | `![Flashcards View](screenshots/flashcards.png)` | `![Recording View](screenshots/recording.png)` |
+| <img src="screenshots/groups.png" width="230" alt="Groups Screen"/> | <img src="screenshots/flashcards.png" width="230" alt="Flashcards View"/> | <img src="screenshots/recording.png" width="230" alt="Recording View"/> |
 
 ---
 
